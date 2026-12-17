@@ -1,0 +1,27 @@
+name: Build ashebot
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - name: Build
+        run: |
+          unzip -o ashebot.zip -d src && cd src
+          curl -fL -o nm.zip https://github.com/digidem/nodejs-mobile/releases/download/v24.20.0-0/nodejs-mobile-android-24.20.0-0.zip
+          unzip -q nm.zip -d nm
+          mkdir -p libnode/bin/arm64-v8a libnode/include/node
+          cp "$(find nm -name libnode.so -path '*arm64*' | head -1)" libnode/bin/arm64-v8a/
+          cp -r "$(dirname "$(find nm -name node.h | head -1)")"/. libnode/include/node/
+          (cd app/node && npm install --omit=dev --ignore-scripts --legacy-peer-deps && zip -qr ../src/main/assets/node.zip .)
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ashebot-apk
+          path: src/app/build/outputs/apk/debug/app-debug.apk
